@@ -1,0 +1,289 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+
+\geometry{margin=2.4cm}
+\hypersetup{colorlinks=true, linkcolor=black, urlcolor=blue, citecolor=black}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Licence 2 ARIC - Projet}
+\rhead{Hadi Beddy}
+\cfoot{\thepage}
+
+\definecolor{codegray}{gray}{0.95}
+\lstdefinestyle{pythonstyle}{
+  language=Python,
+  backgroundcolor=\color{codegray},
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!70!black},
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!60!black},
+  showstringspaces=false,
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny,
+  tabsize=4
+}
+
+\title{\textbf{Sujet 1 : Décimales de $\pi$}\\\large Explication mathématique et implémentations Python}
+\author{Hadi Beddy\\Licence 2 ARIC - Université de Rennes}
+\date{Avril 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Ce compte-rendu présente deux méthodes classiques liées au calcul des décimales de $\pi$.
+La première calcule des décimales en base 10 avec la formule de Machin et la série de l'arctangente.
+La seconde explique le principe de la formule BBP, utile pour obtenir des chiffres hexadécimaux de $\pi$ sans recalculer tous les chiffres précédents.
+Les programmes Python associés sont fournis séparément dans le dossier \texttt{codes/}.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Objectif du projet}
+
+Le sujet demandé consiste à expliquer mathématiquement des algorithmes qui recherchent des décimales de $\pi$, puis à les programmer en Python. Comme je travaille seul, j'ai choisi un rapport centré sur deux algorithmes complémentaires :
+\begin{itemize}[itemsep=2pt]
+  \item un algorithme de calcul en base 10, fondé sur la formule de Machin ;
+  \item un algorithme d'extraction en base 16, fondé sur la formule BBP.
+\end{itemize}
+
+Ces deux méthodes ne répondent pas exactement au même besoin. La méthode de Machin calcule $\pi$ depuis le début et donne facilement ses premières décimales en base 10. La méthode BBP est différente : elle permet de viser directement un chiffre hexadécimal situé loin après la virgule, ce qui explique son importance dans l'étude des décimales hexadécimales de $\pi$.
+
+\section{Calcul en base 10 avec la formule de Machin}
+
+\subsection{Série de Taylor de l'arctangente}
+
+Pour $|x|\leq 1$ dans le cas réel, on utilise le développement classique :
+\begin{equation}
+  \arctan(x)=\sum_{k=0}^{+\infty}(-1)^k\frac{x^{2k+1}}{2k+1}
+  =x-\frac{x^3}{3}+\frac{x^5}{5}-\frac{x^7}{7}+\cdots .
+\end{equation}
+
+Cette série est particulièrement efficace lorsque $|x|$ est petit. Dans la formule de Machin, les valeurs utilisées sont $x=1/5$ et $x=1/239$, donc les puissances décroissent très vite. C'est ce qui rend l'algorithme utilisable en pratique.
+
+\subsection{Justification de la formule de Machin}
+
+La formule utilisée est :
+\begin{equation}
+  \frac{\pi}{4}=4\arctan\left(\frac15\right)-\arctan\left(\frac1{239}\right).
+\end{equation}
+
+On justifie cette identité avec la tangente d'une différence. Posons
+\[
+  a=\arctan\left(\frac15\right).
+\]
+On calcule d'abord $\tan(2a)$ :
+\[
+  \tan(2a)=\frac{2\tan(a)}{1-\tan^2(a)}
+  =\frac{2/5}{1-1/25}=\frac{5}{12}.
+\]
+Puis :
+\[
+  \tan(4a)=\frac{2\tan(2a)}{1-\tan^2(2a)}
+  =\frac{2\cdot 5/12}{1-25/144}=\frac{120}{119}.
+\]
+Donc, avec $b=\arctan(1/239)$,
+\begin{align*}
+\tan(4a-b)&=\frac{\tan(4a)-\tan(b)}{1+\tan(4a)\tan(b)}\\
+&=\frac{\frac{120}{119}-\frac{1}{239}}{1+\frac{120}{119}\cdot\frac{1}{239}}\\
+&=\frac{\frac{120\cdot239-119}{119\cdot239}}{\frac{119\cdot239+120}{119\cdot239}}\\
+&=\frac{28561}{28561}=1.
+\end{align*}
+Ainsi,
+\begin{equation}
+  \tan\left(4\arctan\left(\frac15\right)-\arctan\left(\frac1{239}\right)\right)=1.
+\end{equation}
+Comme l'angle obtenu est dans l'intervalle $(-\pi/2,\pi/2)$, on en déduit :
+\begin{equation}
+  4\arctan\left(\frac15\right)-\arctan\left(\frac1{239}\right)=\frac{\pi}{4}.
+\end{equation}
+
+\subsection{Contrôle de l'erreur}
+
+La série de l'arctangente est alternée lorsque $x>0$ : les signes changent à chaque terme. Les valeurs absolues des termes
+\[
+  \frac{x^{2k+1}}{2k+1}
+\]
+sont décroissantes vers $0$ lorsque $0<x<1$. D'après le critère des séries alternées, l'erreur commise en arrêtant la somme est majorée par le premier terme oublié. Cela justifie le seuil d'arrêt du programme : lorsque le terme suivant est plus petit que le seuil choisi, l'erreur restante est contrôlée.
+
+\subsection{Algorithme}
+
+L'algorithme de Machin peut se résumer ainsi :
+\begin{enumerate}[itemsep=2pt]
+  \item fixer le nombre de décimales voulu ;
+  \item calculer $\arctan(1/5)$ avec la série alternée ;
+  \item calculer $\arctan(1/239)$ avec la même série ;
+  \item combiner les deux valeurs avec $\pi=16\arctan(1/5)-4\arctan(1/239)$ ;
+  \item arrondir l'affichage au nombre de décimales demandé.
+\end{enumerate}
+
+L'utilisation du module \texttt{decimal} de Python permet de choisir une précision plus fiable que les flottants classiques. Dans le programme fourni, on garde quelques chiffres de sécurité pendant le calcul, puis on arrondit à la fin.
+
+\section{Décimales hexadécimales avec la formule BBP}
+
+\subsection{Formule BBP}
+
+La formule de Bailey-Borwein-Plouffe, souvent appelée formule BBP, s'écrit :
+\begin{equation}
+\pi=\sum_{k=0}^{+\infty}\frac{1}{16^k}
+\left(
+\frac{4}{8k+1}-\frac{2}{8k+4}-\frac{1}{8k+5}-\frac{1}{8k+6}
+\right).
+\end{equation}
+
+Son intérêt principal est lié à la base 16. Le facteur $16^{-k}$ s'accorde directement avec le système hexadécimal. Cela permet d'obtenir des chiffres hexadécimaux de $\pi$ en travaillant surtout avec des parties fractionnaires et des calculs modulaires.
+
+\subsection{Pourquoi cette formule permet de viser un chiffre précis}
+
+Pour obtenir le chiffre hexadécimal en position $n$ après la virgule, on considère essentiellement la partie fractionnaire de $16^{n-1}\pi$. En effet, multiplier par $16^{n-1}$ décale l'écriture hexadécimale de $\pi$ de $n-1$ rangs vers la gauche. Le chiffre recherché est ensuite donné par :
+\begin{equation}
+  d_n=\left\lfloor 16\,\{16^{n-1}\pi\}\right\rfloor,
+\end{equation}
+où $\{x\}$ désigne la partie fractionnaire de $x$.
+
+En posant $N=n-1$ et en remplaçant $\pi$ par la série BBP, on obtient des sommes du type :
+\begin{equation}
+  S_j(N)=\sum_{k=0}^{+\infty}\frac{16^{N-k}}{8k+j}.
+\end{equation}
+Pour $k\leq N$, on calcule $16^{N-k}$ modulo $8k+j$, ce qui évite de manipuler des entiers immenses. Pour $k>N$, les termes sont très petits, car $16^{N-k}$ devient une puissance négative de $16$. La queue de série est donc rapidement négligeable.
+
+\subsection{Algorithme BBP}
+
+L'algorithme fourni suit les étapes suivantes :
+\begin{enumerate}[itemsep=2pt]
+  \item choisir la position du premier chiffre hexadécimal demandé ;
+  \item calculer les quatre sommes $S_1$, $S_4$, $S_5$ et $S_6$ ;
+  \item combiner ces sommes sous la forme $4S_1-2S_4-S_5-S_6$ ;
+  \item garder uniquement la partie fractionnaire ;
+  \item multiplier par $16$ et prendre la partie entière pour obtenir le chiffre hexadécimal.
+\end{enumerate}
+
+Le point important du code Python est l'utilisation de :
+\begin{center}
+\texttt{pow(16, n-k, 8*k+j)}.
+\end{center}
+Cette instruction calcule directement une puissance modulaire. Elle est beaucoup plus adaptée que le calcul brutal de $16^{n-k}$, qui devient très grand lorsque la position demandée augmente.
+
+\section{Implémentations Python}
+
+Les fichiers Python complets sont fournis dans le dossier \texttt{codes/}. Cette section donne seulement les parties principales.
+
+\subsection{Programme pour la formule de Machin}
+
+\begin{lstlisting}[style=pythonstyle, caption={Extrait du calcul de $\arctan(1/q)$}]
+def arctan_inverse(q: int, precision: int) -> Decimal:
+    x = Decimal(1) / Decimal(q)
+    x2 = x * x
+    terme = x
+    somme = Decimal(0)
+    k = 0
+    seuil = Decimal(10) ** (-(precision + 5))
+
+    while abs(terme) > seuil:
+        somme += terme / Decimal(2 * k + 1)
+        k += 1
+        terme *= -x2
+
+    return +somme
+\end{lstlisting}
+
+La fonction \texttt{pi\_machin} combine ensuite les deux arctangentes :
+\begin{lstlisting}[style=pythonstyle, caption={Combinaison de Machin}]
+def pi_machin(nb_decimales: int) -> Decimal:
+    getcontext().prec = nb_decimales + 10
+    pi = 16 * arctan_inverse(5, nb_decimales) \
+         - 4 * arctan_inverse(239, nb_decimales)
+    return +pi
+\end{lstlisting}
+
+\subsection{Programme pour la formule BBP}
+
+\begin{lstlisting}[style=pythonstyle, caption={Calcul d'une somme BBP}]
+def _serie(j: int, n: int) -> float:
+    total = 0.0
+
+    for k in range(n + 1):
+        denominateur = 8 * k + j
+        total = (total + pow(16, n - k, denominateur) / denominateur) % 1.0
+
+    k = n + 1
+    terme = 1.0
+    while terme > 1e-17:
+        terme = (16.0 ** (n - k)) / (8 * k + j)
+        total = (total + terme) % 1.0
+        k += 1
+
+    return total
+\end{lstlisting}
+
+\begin{lstlisting}[style=pythonstyle, caption={Extraction d'un chiffre hexadécimal}]
+def hex_digit_pi(position: int) -> str:
+    n = position - 1
+    x = (4 * _serie(1, n)
+         - 2 * _serie(4, n)
+         - _serie(5, n)
+         - _serie(6, n)) % 1.0
+    chiffre = floor(16 * x)
+    return "0123456789ABCDEF"[chiffre]
+\end{lstlisting}
+
+\section{Tests et exemples}
+
+Pour vérifier les programmes, on peut comparer les premières décimales avec des valeurs connues de $\pi$.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll}
+\toprule
+Méthode & Sortie attendue & Rôle du test \\
+\midrule
+Machin, 20 décimales & \texttt{3.14159265358979323846} & Vérifier le calcul en base 10 \\
+BBP, 20 chiffres hex. & \texttt{243F6A8885A308D31319} & Vérifier l'extraction en base 16 \\
+\bottomrule
+\end{tabular}
+\caption{Tests simples fournis dans \texttt{test\_pi\_algorithms.py}.}
+\end{table}
+
+La commande de test est :
+\begin{center}
+\texttt{python3 -m unittest test\_pi\_algorithms.py}
+\end{center}
+
+\section{Limites des implémentations}
+
+La méthode de Machin est simple et fiable pour obtenir les premières décimales en base 10. Sa limite principale est qu'elle calcule les chiffres depuis le début : si on veut une décimale très lointaine, il faut produire toute l'approximation précédente.
+
+La méthode BBP est plus adaptée pour les chiffres hexadécimaux isolés. Cependant, l'implémentation fournie utilise une partie en flottants pour la queue de série. Elle convient pour des expériences raisonnables dans le cadre du projet, mais une implémentation industrielle devrait contrôler plus strictement les erreurs d'arrondi, surtout pour des positions très grandes.
+
+\section{Conclusion}
+
+Ce projet montre deux idées importantes. La première est qu'une bonne identité mathématique peut transformer un calcul difficile en une somme rapide : c'est le rôle de la formule de Machin avec la série de l'arctangente. La seconde est que le choix de la base change la nature du problème : la formule BBP exploite directement la base 16 et permet de viser un chiffre hexadécimal précis de $\pi$. Les deux programmes Python illustrent donc deux stratégies différentes : calculer une approximation complète en base 10 ou extraire des chiffres en base 16.
+
+\begin{thebibliography}{9}
+
+\bibitem{plouffe_hex}
+Simon Plouffe, \textit{Décimales en hexadécimale}, document fourni dans l'énoncé du projet.\newline
+\url{https://plouffe.fr/simon/articles/Citations/Obsession_de_Pi.pdf}
+
+\bibitem{nthdecimaldigit}
+\textit{Décimales en base 10}, document \texttt{nthdecimaldigit.pdf} fourni dans l'énoncé du projet.\newline
+\url{http://numbers.computation.free.fr/Constants/Algorithms/nthdecimaldigit.pdf}
+
+\end{thebibliography}
+
+\end{document}
